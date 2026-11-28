@@ -90,6 +90,18 @@
       "upstream": "https://github.com/NVIDIA/physicsnemo",
       "status": "candidate",
       "qualification": "Scouting only; no CEPIO dependency or deployment"
+    },
+    {
+      "id": "github-squad",
+      "upstream": "https://github.com/github/squad",
+      "status": "candidate",
+      "qualification": "Engineering-tool evaluation only. No CEPIO product dependency, runtime integration, deployment, model access or production authorization.",
+      "pinned_revision": "26654f0c4dadb2625d764c1c69ec61da6c518094",
+      "license": "MIT source license; bundled notices and service terms require separate review.",
+      "owner": "Proposed CEPIO engineering workstream; acceptance pending.",
+      "security_review": "Unmodified v2.0.0 consumer graph not admitted. Experimental offline remediation evaluated; independent review and maintenance acceptance pending.",
+      "fallback": "Existing GitHub/CI engineering process; Microsoft Agent Harness remains the default industrial runtime.",
+      "exit_plan": "No mandatory dependency; remove optional tooling and preserve CEPIO-owned reviewed engineering records."
     }
   ]
 }
