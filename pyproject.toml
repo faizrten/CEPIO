@@ -36,7 +36,7 @@ version = {attr = "cepio._version.__version__"}
 where = ["src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]
 testpaths = ["tests"]
 filterwarnings = [
   "error",
