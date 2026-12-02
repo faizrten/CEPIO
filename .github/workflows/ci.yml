@@ -237,6 +237,12 @@ jobs:
           print(root)
           print(runtime.profile_versions)
           PY
+      - name: Qualify installed Passport readers and retained origin
+        shell: bash
+        run: |
+          cp tests/passport_installed_probe.py /tmp/cepio-passport-installed-probe.py
+          cd /tmp
+          CEPIO_REPO_ROOT="$GITHUB_WORKSPACE" CEPIO_ENVIRONMENT=test CEPIO_DB_URL=memory:// /tmp/cepio-wheel-venv/bin/python -I cepio-passport-installed-probe.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

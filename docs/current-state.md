@@ -10,6 +10,14 @@ This is an opt-in reference host; deployed Azure/Entra, PostgreSQL and Studio
 acceptance remain open. The historical snapshot and release/scorecard claims
 below retain their existing dates and authority.
 
+The next [installed-host increment](passport-host-composition-v0.1.md) packages
+the generic readers and SQLite capture closure under `cepio.passports`, preserves
+the example imports, and provides explicit pre-start configuration on the
+existing authenticated host. It keeps the default route/tool inventory unchanged
+and adds installed-wheel acceptance. Its receipt and required checks determine
+source admission; production rights, PostgreSQL parity and deployment acceptance
+are not implied by package availability.
+
 ## Documentation snapshot — 12 November 2026
 
 Reviewed Core main: `e12a5ee5f6b332b3601642f4e6906ebe146b131d`. This is a repository/documentation review, not a fresh production qualification or scorecard assessment.
