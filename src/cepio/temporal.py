@@ -32,10 +32,16 @@ def _parse_dt(value: object) -> datetime | None:
     raise ValueError(f"Expected datetime-compatible value, got {type(value).__name__}")
 
 
-def _object_valid_interval(obj: OntologyObject, transaction_time: datetime) -> tuple[datetime, datetime | None]:
+def _object_valid_interval(
+    obj: OntologyObject, transaction_time: datetime
+) -> tuple[datetime, datetime | None]:
     props = obj.properties
-    valid_from = _parse_dt(props.get(CORE_VALID_FROM) or props.get("cepio:validFrom") or props.get("validFrom"))
-    valid_to = _parse_dt(props.get(CORE_VALID_TO) or props.get("cepio:validTo") or props.get("validTo"))
+    valid_from = _parse_dt(
+        props.get(CORE_VALID_FROM) or props.get("cepio:validFrom") or props.get("validFrom")
+    )
+    valid_to = _parse_dt(
+        props.get(CORE_VALID_TO) or props.get("cepio:validTo") or props.get("validTo")
+    )
     return valid_from or transaction_time, valid_to
 
 
@@ -62,7 +68,9 @@ class RelationshipVersionSnapshot(BaseModel):
 
 
 class TemporalRepository(Protocol):
-    def get_object_at(self, object_id: str, transaction_time: datetime) -> OntologyObject | None: ...
+    def get_object_at(
+        self, object_id: str, transaction_time: datetime
+    ) -> OntologyObject | None: ...
     def get_object_valid_at(
         self,
         object_id: str,
@@ -101,10 +109,14 @@ class TemporalInMemoryRepository(InMemoryRepository, TemporalRepository):
     def __init__(self) -> None:
         super().__init__()
         self._object_versions: dict[str, list[ObjectVersionSnapshot]] = defaultdict(list)
-        self._relationship_versions: dict[str, list[RelationshipVersionSnapshot]] = defaultdict(list)
+        self._relationship_versions: dict[str, list[RelationshipVersionSnapshot]] = defaultdict(
+            list
+        )
         self._temporal_lock = RLock()
 
-    def upsert_object(self, obj: OntologyObject, expected_version: int | None = None) -> OntologyObject:
+    def upsert_object(
+        self, obj: OntologyObject, expected_version: int | None = None
+    ) -> OntologyObject:
         with self._temporal_lock:
             stored = super().upsert_object(obj, expected_version=expected_version)
             tx = _as_utc(stored.updated_at)
@@ -121,10 +133,16 @@ class TemporalInMemoryRepository(InMemoryRepository, TemporalRepository):
 
     def get_object_at(self, object_id: str, transaction_time: datetime) -> OntologyObject | None:
         target = _as_utc(transaction_time)
-        eligible = [s for s in self._object_versions.get(object_id, []) if _as_utc(s.transaction_time) <= target]
+        eligible = [
+            s
+            for s in self._object_versions.get(object_id, [])
+            if _as_utc(s.transaction_time) <= target
+        ]
         if not eligible:
             return None
-        return max(eligible, key=lambda s: (s.transaction_time, s.object.version)).object.model_copy(deep=True)
+        return max(
+            eligible, key=lambda s: (s.transaction_time, s.object.version)
+        ).object.model_copy(deep=True)
 
     def get_object_valid_at(
         self,
@@ -140,7 +158,9 @@ class TemporalInMemoryRepository(InMemoryRepository, TemporalRepository):
         candidates = [s for s in snapshots if _contains(valid_time, s.valid_from, s.valid_to)]
         if not candidates:
             return None
-        return max(candidates, key=lambda s: (s.transaction_time, s.object.version)).object.model_copy(deep=True)
+        return max(
+            candidates, key=lambda s: (s.transaction_time, s.object.version)
+        ).object.model_copy(deep=True)
 
     def object_history(self, object_id: str) -> list[ObjectVersionSnapshot]:
         return [s.model_copy(deep=True) for s in self._object_versions.get(object_id, [])]
@@ -158,7 +178,9 @@ class TemporalInMemoryRepository(InMemoryRepository, TemporalRepository):
             return stored
 
     def relationship_history(self, relationship_id: str) -> list[RelationshipVersionSnapshot]:
-        return [s.model_copy(deep=True) for s in self._relationship_versions.get(relationship_id, [])]
+        return [
+            s.model_copy(deep=True) for s in self._relationship_versions.get(relationship_id, [])
+        ]
 
     def revise_relationship_validity(
         self,
@@ -251,24 +273,37 @@ class TemporalSQLiteRepository(SQLiteRepository, TemporalRepository):
         )
         self._conn.commit()
 
-    def upsert_object(self, obj: OntologyObject, expected_version: int | None = None) -> OntologyObject:
+    def upsert_object(
+        self, obj: OntologyObject, expected_version: int | None = None
+    ) -> OntologyObject:
+        # The history hook joins this method's object transaction. Explicit
+        # SQLiteRepository.upsert_object calls retain their established base-
+        # table-only semantics (for example isolated lifecycle qualification).
+        # They must never replace an older append-only history revision.
         with self._lock:
-            stored = super().upsert_object(obj, expected_version=expected_version)
-            tx = _as_utc(stored.updated_at)
-            valid_from, valid_to = _object_valid_interval(stored, tx)
-            self._conn.execute(
-                "INSERT INTO object_history(object_id,version,transaction_time,valid_from,valid_to,payload) VALUES(?,?,?,?,?,?)",
-                (
-                    stored.id,
-                    stored.version,
-                    tx.isoformat(),
-                    valid_from.isoformat(),
-                    valid_to.isoformat() if valid_to else None,
-                    self._dump(stored),
-                ),
-            )
-            self._conn.commit()
-            return stored
+            previous = getattr(self, "_record_object_history", False)
+            self._record_object_history = True
+            try:
+                return super().upsert_object(obj, expected_version=expected_version)
+            finally:
+                self._record_object_history = previous
+
+    def _after_object_write(self, stored: OntologyObject) -> None:
+        if not getattr(self, "_record_object_history", False):
+            return
+        tx = _as_utc(stored.updated_at)
+        valid_from, valid_to = _object_valid_interval(stored, tx)
+        self._conn.execute(
+            "INSERT INTO object_history(object_id,version,transaction_time,valid_from,valid_to,payload) VALUES(?,?,?,?,?,?)",
+            (
+                stored.id,
+                stored.version,
+                tx.isoformat(),
+                valid_from.isoformat(),
+                valid_to.isoformat() if valid_to else None,
+                self._dump(stored),
+            ),
+        )
 
     def get_object_at(self, object_id: str, transaction_time: datetime) -> OntologyObject | None:
         row = self._conn.execute(
