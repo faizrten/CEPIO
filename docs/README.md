@@ -25,6 +25,7 @@ This directory contains CEPIO's technical documentation and curated Wiki.
 ## Start here
 
 - [Integrated Passport runtime qualification v0.1](passport-runtime-qualification-v0.1.md) — opt-in authenticated Entity/Capability/Decision composition, exact evidence replay and local process checks; production host and Studio qualification remain open.
+- [Installed Passport host composition v0.1](passport-host-composition-v0.1.md) — packaged reader/capture closure and explicit registration on the existing authenticated host; PostgreSQL and deployment admission remain separate.
 
 - [Open-source dependency resilience & admission](governance/open-source-dependency-resilience.md) — architecture policy, register, replaceable integrations and CI direct-dependency checks present on main; not approval of every registered provider.
 - [Microsoft Flint: synthetic visualization M0–M2](integrations/microsoft-flint-v01.md) — offline evaluation, host-owned provenance and replaceable rendering; no production activation.

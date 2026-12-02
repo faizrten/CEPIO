@@ -26,15 +26,18 @@ model invocation, external action or new platform dependency.
 | REST | `POST /qualification/passports/read` | `{"decision_id":"existing-id"}` |
 | Streamable HTTP MCP | `/mcp`, tool `cepio_read_passports` | The same Decision ID |
 
-The factory is importable in the Core package. No production entry point imports
-or mounts it automatically. The `examples/` capture/read bindings remain reference
-implementations; a deployer must supply and qualify its own trusted session factory.
-There is no public write or execution operation in this composition.
+The factory is importable in the Core package. No production entry point mounts
+it automatically. The capture/read implementations are installed under
+`cepio.passports`, with the `examples/` modules retained as compatibility facades.
+A deployer must supply and qualify its own trusted session factory. The
+[existing-host composition](passport-host-composition-v0.1.md) provides a separate
+explicit pre-start hook; there is no public write or execution operation in the
+Passport composition.
 
 ## Binding and capture
 
 The host selects an already-approved Skill, isolated tenant application service,
-registry reader, Decision subject and valid time. `examples/passport_capture.py`
+registry reader, Decision subject and valid time. `cepio.passports.passport_capture`
 detaches and revalidates the invocation, actor context and expected Decision subject
 before calling any host dependency. A precommit guard checks their invariance,
 current registry view, selected entity and host revision before and after guard
@@ -100,9 +103,15 @@ statement, not authorization or independently proven engineering competence.
 
 Defaults are four simultaneous composite reads, 30 authenticated attempts per
 actor/tenant per 60-second window and 120 total attempts per process/window. Request
-bodies are limited to 16,384 bytes; serialized results to 262,144 bytes; evidence
+bodies in this standalone application are limited to 16,384 bytes; serialized
+results to 262,144 bytes; evidence
 manifests to 256 envelopes. These are local ceilings, not availability guarantees.
 The process does not supply a distributed limiter or a slow-request deadline.
+
+The existing host's shared MCP composition bounds the selected Passport tool's
+parameters after SDK parsing and before boundary execution, rather than applying
+the standalone raw-request cap to unrelated tools. See its
+[transport limits](passport-host-composition-v0.1.md#identity-authorization-and-limits).
 
 Both transports use the existing signed-token validator. MCP reuses the existing
 actor-binding middleware, host/origin protection and request-local context. Its
