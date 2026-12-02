@@ -1,5 +1,15 @@
 # CEPIO Current State
 
+## Passport reference-runtime candidate — 2 December 2026
+
+The [integrated Passport qualification](passport-runtime-qualification-v0.1.md)
+binds the archived Entity, Capability and original Decision readers through an
+explicit authenticated REST/MCP factory. Its tests use synthetic identities and
+sources, actual Skill capture, SQLite, local HTTP/JWKS and process restart.
+This is an opt-in reference host; deployed Azure/Entra, PostgreSQL and Studio
+acceptance remain open. The historical snapshot and release/scorecard claims
+below retain their existing dates and authority.
+
 ## Documentation snapshot — 12 November 2026
 
 Reviewed Core main: `e12a5ee5f6b332b3601642f4e6906ebe146b131d`. This is a repository/documentation review, not a fresh production qualification or scorecard assessment.

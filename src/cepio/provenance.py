@@ -68,7 +68,9 @@ class PropertyProvenance(BaseModel):
         definition = property_registry.resolve(property_name)
         value_hash = None
         if source_value is not None:
-            serialized = json.dumps(source_value, sort_keys=True, default=str, separators=(",", ":"))
+            serialized = json.dumps(
+                source_value, sort_keys=True, default=str, separators=(",", ":")
+            )
             value_hash = hashlib.sha256(serialized.encode("utf-8")).hexdigest()
         return cls(
             object_id=object_id,
@@ -150,7 +152,12 @@ class SQLiteProvenanceRepository:
         self.connection.commit()
 
     def append_property(self, record: PropertyProvenance) -> None:
-        self.connection.execute(
+        self.append_property_in(self.connection, record)
+        self.connection.commit()
+
+    @staticmethod
+    def append_property_in(connection: sqlite3.Connection, record: PropertyProvenance) -> None:
+        connection.execute(
             """
             INSERT INTO cepio_property_provenance (
                 id, object_id, property_iri, source_json, mapping_kind, mapping_version,
@@ -170,7 +177,6 @@ class SQLiteProvenanceRepository:
                 record.source_value_hash,
             ),
         )
-        self.connection.commit()
 
     def list_for_property(self, object_id: str, property_iri: str) -> list[PropertyProvenance]:
         rows = self.connection.execute(
@@ -192,7 +198,9 @@ class SQLiteProvenanceRepository:
                     mapping_kind=row["mapping_kind"],
                     mapping_version=row["mapping_version"],
                     ingested_at=datetime.fromisoformat(row["ingested_at"]),
-                    observed_at=datetime.fromisoformat(row["observed_at"]) if row["observed_at"] else None,
+                    observed_at=datetime.fromisoformat(row["observed_at"])
+                    if row["observed_at"]
+                    else None,
                     transformation_id=row["transformation_id"],
                     source_value_hash=row["source_value_hash"],
                 )
@@ -200,11 +208,15 @@ class SQLiteProvenanceRepository:
         return records
 
     def add_transformation(self, run: TransformationRun) -> None:
-        self.connection.execute(
+        self.add_transformation_in(self.connection, run)
+        self.connection.commit()
+
+    @staticmethod
+    def add_transformation_in(connection: sqlite3.Connection, run: TransformationRun) -> None:
+        connection.execute(
             "INSERT INTO cepio_transformation_runs(id, payload_json) VALUES (?, ?)",
             (run.id, run.model_dump_json()),
         )
-        self.connection.commit()
 
     def get_transformation(self, transformation_id: str) -> TransformationRun | None:
         row = self.connection.execute(
