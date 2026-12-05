@@ -134,7 +134,9 @@ def register_rig_certificate_lookup(server: Any, actors: ActorProvider) -> None:
     @server.tool(
         name=_TOOL,
         title="Read saved rig certificate horizon",
-        annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True),
+        annotations=ToolAnnotations(
+            read_only_hint=True, destructive_hint=False, idempotent_hint=True
+        ),
     )
     async def get_rig_certificate_horizon(
         app_url: Annotated[str, Field(min_length=1, max_length=2048)],
