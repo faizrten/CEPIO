@@ -118,7 +118,15 @@ def actor_from_headers(headers: Headers) -> ActorContext:
     application_identity = claims.get("idtyp") == "app" or (
         bool(claims.get("roles")) and not bool(claims.get("scp"))
     )
+    scopes = claims.get("scp")
     return ActorContext(
+        delegated_scopes=(
+            frozenset(scopes.split())
+            if isinstance(scopes, str)
+            and claims.get("oid") == validated.actor_id
+            and not application_identity
+            else frozenset()
+        ),
         subject_id=validated.actor_id,
         roles=set(validated.roles),
         principal_type="service" if application_identity else "user",
@@ -224,6 +232,10 @@ def _build_hosted_mcp(
             passport_boundary,
             max_request_bytes=passport_max_request_bytes,
         )
+    if os.getenv("CEPIO_RIG_LOOKUP_ENABLED") == "true":
+        from .rig_certificate_mcp import register_rig_certificate_lookup
+
+        register_rig_certificate_lookup(server, actor_provider)
     http_app = server.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,

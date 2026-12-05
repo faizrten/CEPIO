@@ -44,6 +44,7 @@ class ActorContext(BaseModel):
     auth_mode: AuthMode = "development"
     tenant_id: str | None = None
     client_id: str | None = None
+    delegated_scopes: frozenset[str] = Field(default_factory=frozenset)
 
 
 class ActorProvider(Protocol):
