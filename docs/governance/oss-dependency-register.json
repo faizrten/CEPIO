@@ -47,7 +47,20 @@
       "nx-cugraph-cu13"
     ]
   },
-  "new_package_admissions": [],
+  "new_package_admissions": [
+    {
+      "source": "pyproject.toml:project.dependencies",
+      "name": "opentelemetry-api",
+      "status": "approved",
+      "pinned_version": "1.45.3",
+      "owner": "CEPIO runtime maintainers",
+      "license": "Apache-2.0 (opentelemetry-api 1.45.3 wheel metadata and LICENSE).",
+      "security_review": "CEPIO quality-security run 47492399963, job 145587871890: opentelemetry-api 1.45.3 resolved, static checks passed and pip-audit reported no known vulnerabilities in the resolved environment on 2026-12-05.",
+      "qualification_evidence": "Python 3.12 warnings-as-errors imports of both FastAPI 0.165.1 telemetry modules and MCP 2.3.0 passed with API 1.45.3, as did 15 hosted MCP and Copilot binding tests. API 1.46.1 reproduced the deprecation during FastAPI import.",
+      "fallback": "Retain the previously tested environment with FastAPI 0.165.1, MCP 2.3.0 and OpenTelemetry API 1.45.3.",
+      "exit_plan": "When FastAPI releases a version compatible with the public logging API, qualify the current dependency set under strict imports, full CI and security scans; remove the temporary base pin and this admission together."
+    }
+  ],
   "strategic_capabilities": [
     {
       "id": "microsoft-data-formulator",
