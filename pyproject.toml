@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115",
   # FastAPI 0.165.1 still imports the private log API deprecated in OTel 1.46.
-  "opentelemetry-api<1.46",
+  "opentelemetry-api==1.45.3",
   "pydantic>=2.8",
   "rdflib>=7.0",
   "PyYAML>=6.0",
