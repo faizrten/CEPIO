@@ -30,3 +30,22 @@ Rejected: forking a third-party app as CEPIO's system of record, making external
 ## Rollback and claims
 
 Revert the governance increment through an approved PR if necessary; no persistent data or runtime API is changed. No production-readiness, field validation, customer deployment, release gate or governed scorecard increase is claimed.
+
+## FastAPI dependency floor, 6 December 2026
+
+The [immutable-base quality job](https://github.com/faizrten/CEPIO/actions/runs/47492625253/job/145588697419)
+stopped during collection when FastAPI 0.165.1 imported the deprecated OpenTelemetry logging
+API with OpenTelemetry API 1.46.1 installed. The repository treats deprecations as errors.
+[FastAPI 0.165.2](https://github.com/fastapi/fastapi/releases/tag/0.165.2) includes the
+[upstream compatibility fix](https://github.com/fastapi/fastapi/pull/16881). Require that
+release or later. Consumers with a lower FastAPI upper bound must update it before upgrading
+CEPIO. The existing optional OpenTelemetry range continues to apply.
+
+Runtime maintainers qualify the floor with a fresh interpreter under strict warnings, the
+hosted MCP and managed-binding tests, and the resolved dependency audit. Admission requires
+fresh full-suite coverage on both the unchanged PR base and the candidate, the repository
+coverage comparison, and the required governance checks. Suppressing the warning would hide
+future import regressions. A direct OpenTelemetry pin would also constrain every base install
+after the upstream fix is available. A future change to the floor needs the same compatibility
+and security evidence. An incompatible runtime can stay on its previously qualified CEPIO
+release while maintainers review a dependency correction.
