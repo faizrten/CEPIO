@@ -12,6 +12,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from ...auth import AuthSettings, EntraTokenValidator
 from ...application_contract import CEPIOApplicationService
 from ...runtime import CEPIORuntime
+from ...passport_qualification import PassportQualificationBoundary
 from .foundry_gateway import ActorContext, ContextVarActorProvider
 from .foundry_mcp import build_mcp_server
 from .foundry_mcp import build_mcp_server_with_application_service
@@ -117,7 +118,15 @@ def actor_from_headers(headers: Headers) -> ActorContext:
     application_identity = claims.get("idtyp") == "app" or (
         bool(claims.get("roles")) and not bool(claims.get("scp"))
     )
+    scopes = claims.get("scp")
     return ActorContext(
+        delegated_scopes=(
+            frozenset(scopes.split())
+            if isinstance(scopes, str)
+            and claims.get("oid") == validated.actor_id
+            and not application_identity
+            else frozenset()
+        ),
         subject_id=validated.actor_id,
         roles=set(validated.roles),
         principal_type="service" if application_identity else "user",
@@ -164,6 +173,26 @@ def build_hosted_mcp(runtime: CEPIORuntime):
     return _build_hosted_mcp(runtime)
 
 
+def build_hosted_mcp_with_passports(
+    runtime: CEPIORuntime,
+    boundary: PassportQualificationBoundary,
+    *,
+    max_request_bytes: int = 16_384,
+):
+    """Add Passport reads to the existing authenticated MCP server explicitly.
+
+    A missing host binding is a configuration error, not default activation.
+    Existing tools, actor provider and session-manager ownership are preserved.
+    """
+    if not isinstance(boundary, PassportQualificationBoundary):
+        raise TypeError("Passport qualification boundary required")
+    return _build_hosted_mcp(
+        runtime,
+        passport_boundary=boundary,
+        passport_max_request_bytes=max_request_bytes,
+    )
+
+
 def build_hosted_mcp_with_application_service(
     application_service: CEPIOApplicationService,
     *,
@@ -183,6 +212,9 @@ def _build_hosted_mcp(
     runtime: CEPIORuntime,
     application_service: CEPIOApplicationService | None = None,
     tool_profile: Literal["g1", "full"] = "g1",
+    *,
+    passport_boundary: PassportQualificationBoundary | None = None,
+    passport_max_request_bytes: int = 16_384,
 ):
     actor_provider = ContextVarActorProvider()
     if application_service is None:
@@ -191,6 +223,19 @@ def _build_hosted_mcp(
         server = build_mcp_server_with_application_service(
             application_service, actor_provider, tool_profile=tool_profile
         )
+    if passport_boundary is not None:
+        from ...passport_transport import register_passport_mcp_tool
+
+        register_passport_mcp_tool(
+            server,
+            actor_provider,
+            passport_boundary,
+            max_request_bytes=passport_max_request_bytes,
+        )
+    if os.getenv("CEPIO_RIG_LOOKUP_ENABLED") == "true":
+        from .rig_certificate_mcp import register_rig_certificate_lookup
+
+        register_rig_certificate_lookup(server, actor_provider)
     http_app = server.streamable_http_app(
         streamable_http_path="/mcp",
         stateless_http=True,

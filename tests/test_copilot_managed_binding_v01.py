@@ -99,6 +99,7 @@ def test_unlisted_client_keeps_existing_cepio_policy_path(monkeypatch):
 
 def test_single_hosted_mcp_uses_verified_entra_client_id(monkeypatch):
     monkeypatch.setenv("CEPIO_ENVIRONMENT", "production")
+    monkeypatch.setenv("CEPIO_DB_URL", "memory://")
     monkeypatch.setenv("CEPIO_AUTH_MODE", "entra")
     monkeypatch.setenv("CEPIO_MCP_READ_ONLY_CLIENT_IDS", "copilot-client")
 

@@ -74,6 +74,22 @@ injection, invalid dates, duplicate evidence IDs and no snapshot mutation.
 Host tests use synthetic trusted-service doubles. These results do not qualify
 live authorization, persistence, whole-repository CI or production deployment.
 
+### Current-main recovery — 13 December 2026
+
+The candidate was recovered against main revision
+`e9f58bf8b63a59839de51170f82038b1e133e4b1` with the existing contract, test and
+walkthrough source preserved. The documentation-index conflict was resolved by
+retaining the current index and adding this document's link.
+
+The focused command above passed **58 tests** on Python 3.12.16 with strict
+repository warning handling. `cepio.work_context` retained **100% statement
+coverage** (114 statements). Ruff lint and format checks passed for the module,
+tests and walkthrough. The walkthrough reproduced missing evidence, complete
+evidence with unknown capability, and a conflicting successor source revision.
+
+This recovery adds no transport, source adapter, persistence writer or authority.
+The host-integration and deployment qualifications below remain separate.
+
 ## Next integration gate
 
 Implement an adapter to authorized existing work/evidence sources, bind revisions

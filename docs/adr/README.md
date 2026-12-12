@@ -15,3 +15,4 @@ Current foundational constraints include:
 
 
 - [ADR-0055 — Request-scoped ACCC admission](ADR-0055-accc-readonly-host-binding.md) — proposed, pending architecture review.
+- [ADR-0063 — Integrated Passport reference runtime](ADR-0063-integrated-passport-reference-runtime.md) — opt-in authenticated Entity/Capability/Decision composition, atomic capture and explicit deployment limits.

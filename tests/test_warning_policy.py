@@ -20,6 +20,31 @@ def test_warning_policy_is_fail_closed_and_quarantine_is_exact():
     assert filters[1:] == [UPSTREAM_FILTER]
 
 
+def test_hosted_mcp_starts_and_serves_health_with_strict_warnings(monkeypatch):
+    monkeypatch.setenv("CEPIO_ENVIRONMENT", "test")
+    monkeypatch.setenv("CEPIO_DB_URL", "memory://")
+    probe = textwrap.dedent(
+        """
+        from cepio.host_api import app
+        from fastapi.testclient import TestClient
+
+        with TestClient(app) as client:
+            response = client.get("/api/v1/health")
+            response.raise_for_status()
+            assert response.json()["status"] == "ok"
+        """
+    )
+    # A fresh process also checks first-import warnings if pytest has cached FastAPI.
+    completed = subprocess.run(
+        [sys.executable, "-W", "error", "-c", probe],
+        cwd=ROOT / "src",
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
 def test_unexpected_runtime_warning_fails_pytest(tmp_path):
     probe = tmp_path / "test_warning_probe.py"
     probe.write_text(

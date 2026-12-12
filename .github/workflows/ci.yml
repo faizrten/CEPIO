@@ -50,13 +50,22 @@ jobs:
         run: PYTHONPATH=src python scripts/check_client_contract.py
       - name: Validate ontology compatibility
         run: PYTHONPATH=src python scripts/check_ontology_compat.py --json-report compatibility-report.json
+      - name: Validate third-party dependency resilience and produce inventory
+        env:
+          CEPIO_DEPENDENCY_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: >-
+          python scripts/check_oss_dependency_resilience.py
+          --inventory-out oss-direct-dependency-inventory.json
+          --base-sha "$CEPIO_DEPENDENCY_BASE_SHA"
       - run: make validate
       - run: PYTHONPATH=src python examples/demo.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: cepio-contract-evidence-${{ github.run_id }}
-          path: compatibility-report.json
+          path: |
+            compatibility-report.json
+            oss-direct-dependency-inventory.json
           if-no-files-found: warn
 
   drilling:
@@ -228,6 +237,12 @@ jobs:
           print(root)
           print(runtime.profile_versions)
           PY
+      - name: Qualify installed Passport readers and retained origin
+        shell: bash
+        run: |
+          cp tests/passport_installed_probe.py /tmp/cepio-passport-installed-probe.py
+          cd /tmp
+          CEPIO_REPO_ROOT="$GITHUB_WORKSPACE" CEPIO_ENVIRONMENT=test CEPIO_DB_URL=memory:// /tmp/cepio-wheel-venv/bin/python -I cepio-passport-installed-probe.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -310,5 +325,9 @@ jobs:
           python - <<'PY'
           import json, os
           results = json.loads(os.environ["RESULTS"])
+          required = {"unit", "contracts", "drilling", "refinery", "package", "container"}
+          print(f"CI lanes received: {len(results)}; required: {len(required)}")
+          if set(results) != required:
+              raise SystemExit(f"Unexpected CI lane set: {sorted(results)}")
           assert all(job["result"] == "success" for job in results.values()), results
           PY

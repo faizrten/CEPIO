@@ -1,6 +1,6 @@
 # Microsoft 365 Copilot Studio managed agent — one CEPIO MCP endpoint (P0)
 
-**Status: proposed integration on draft PR #310; no tenant deployment or live Copilot proof.**
+**Status: the base read-only gateway landed in PR #310. Tenant-specific setup and live Copilot verification remain separate.**
 CI/synthetic MCP tests cannot establish Entra OAuth consent, deployed image identity,
 Copilot tool configuration or actual user authorization.
 
@@ -188,3 +188,34 @@ References:
 This concerns a Copilot Studio managed agent, not a standalone Microsoft 365
 declarative-agent manifest. Both may use CEPIO `/mcp` but have different
 authentication and publishing workflows.
+
+## Installable rig-certificate pilot agent
+
+The [Industry IQ package and tenant acceptance procedure](../../integrations/m365-copilot/rig-agent/README.md) provide a named Microsoft 365 declarative agent for a deployment with the optional rig-certificate read enabled. The package pins that single read on the same canonical MCP endpoint. It requires the tenant’s OAuth registration reference and eligible source grant. Existing consumers can continue using the base gateway configuration above.
+
+### Controlled rig-certificate finding
+
+An explicitly configured host can add `cepio_get_rig_certificate_horizon` to its
+existing `/mcp` server. Enable just that tool in the rig pilot agent. It takes
+`app_url` and `rig` and returns the retained 30-day finding, overdue items, the
+register business date, case and revision identifiers, and that revision's Studio
+URL. The tool cannot sync the register or ask for a model explanation.
+
+Configure the CEPIO host with:
+
+- `CEPIO_AUTH_MODE=entra` and the existing tenant, API audience and issuer settings.
+- `CEPIO_RIG_LOOKUP_ENABLED=true`, `CEPIO_RIG_LOOKUP_CLIENT_ID` set to the actual
+  delegated client UUID, also included in `CEPIO_MCP_READ_ONLY_CLIENT_IDS`.
+- `CEPIO_RIG_LOOKUP_SCOPE` set to the exact delegated scope name in the token's
+  `scp` claim. The signed-in operator needs `cepio_labs_reader`, a registered
+  rig binding, and a current grant at the source broker.
+- `CEPIO_RIG_LOOKUP_BASE_URL` set to the trusted HTTPS origin of the compatible
+  Labs pilot host. Configure both hosts with the same dedicated
+  `CEPIO_RIG_LOOKUP_SIGNING_KEY` of at least 32 bytes in their secret stores.
+
+The canonical host exchanges the verified tenant and user identity for a
+60-second reader assertion valid only at the Labs rig lookup. The action never
+forwards the user's access token to Labs. The pasted application URL remains
+a registry lookup value throughout. Complete tenant acceptance with an actual
+delegated connection, one permitted user and one denied user before enabling
+this private agent for operators.
