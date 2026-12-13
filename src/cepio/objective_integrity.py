@@ -19,6 +19,19 @@ from .performance_contract import (
 
 SCHEMA_VERSION: Literal["cepio.objective-integrity/0.1"] = "cepio.objective-integrity/0.1"
 
+# Conservative, cross-domain disclosure baseline. An industrial host may
+# provide stronger requirements, but cannot hide a baseline impact simply by
+# omitting it from a request. Explicit non-applicability needs a reviewed basis.
+REQUIRED_IMPACT_DIMENSIONS: tuple[str, ...] = (
+    "safety",
+    "asset_integrity",
+    "environment",
+    "workforce",
+    "customers",
+    "financial",
+    "resilience",
+)
+
 
 class _Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True, allow_inf_nan=False)
@@ -49,8 +62,21 @@ class ImpactFinding(_Contract):
         "resilience",
         "other",
     ]
-    direction: Literal["improved", "unchanged", "worsened", "unknown"]
+    direction: Literal["improved", "unchanged", "worsened", "unknown", "not_applicable"]
     evidence_refs: tuple[str, ...] = ()
+    rationale: str | None = None
+
+    @model_validator(mode="after")
+    def validate_evidence(self) -> "ImpactFinding":
+        if len(set(self.evidence_refs)) != len(self.evidence_refs):
+            raise ValueError("impact evidence references must be distinct")
+        if any(not reference.strip() for reference in self.evidence_refs):
+            raise ValueError("impact evidence references must be nonblank")
+        if self.direction == "not_applicable" and (
+            not self.rationale or not self.rationale.strip()
+        ):
+            raise ValueError("non-applicable impact needs a recorded rationale")
+        return self
 
 
 class ProjectedOption(_Contract):
@@ -77,6 +103,7 @@ class IntegrityOptionReview(_Contract):
     reasons: tuple[str, ...]
     missing_requirements: tuple[str, ...]
     adverse_dimensions: tuple[str, ...]
+    missing_impact_dimensions: tuple[str, ...] = ()
     qualified_decision: Literal[False] = False
     operational_authority: Literal[False] = False
     verified_outcome: Literal[False] = False
@@ -89,6 +116,7 @@ class ObjectiveIntegrityReview(_Contract):
     objective_id: str
     kpi_id: str
     requirement_node_ids: tuple[str, ...]
+    required_impact_dimensions: tuple[str, ...] = REQUIRED_IMPACT_DIMENSIONS
     purpose_reference: str | None
     evidence_assurance: Literal["HOST_PROJECTION_NOT_SOURCE_ATTESTED"] = (
         "HOST_PROJECTION_NOT_SOURCE_ATTESTED"
@@ -191,10 +219,17 @@ def assess_objective_integrity(
             reasons.append("KPI_DEFINITION_NOT_COMPARABLE")
         if option.forecast_kpi_value is None:
             reasons.append("KPI_PROJECTION_MISSING")
+        impacts = {impact.dimension: impact for impact in option.impacts}
+        missing_impacts = tuple(
+            dimension for dimension in REQUIRED_IMPACT_DIMENSIONS
+            if dimension not in impacts
+            or impacts[dimension].direction == "unknown"
+            or not impacts[dimension].evidence_refs
+        )
         if not option.impacts:
             reasons.append("STAKEHOLDER_IMPACTS_NOT_ASSESSED")
-        elif any(impact.direction == "unknown" for impact in option.impacts):
-            reasons.append("STAKEHOLDER_IMPACTS_UNRESOLVED")
+        if missing_impacts:
+            reasons.append("IMPACT_COVERAGE_INCOMPLETE")
         adverse = tuple(
             sorted(impact.dimension for impact in option.impacts if impact.direction == "worsened")
         )
@@ -214,6 +249,7 @@ def assess_objective_integrity(
                 reasons=tuple(reasons),
                 missing_requirements=missing,
                 adverse_dimensions=adverse,
+                missing_impact_dimensions=missing_impacts,
             )
         )
     return ObjectiveIntegrityReview(
