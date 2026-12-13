@@ -4,6 +4,7 @@ A trusted host resolves the contract, source rights and evidence. This module
 does not attest a source, qualify a Decision, or grant operational authority.
 No projected KPI gain compensates for violating a mandatory requirement.
 """
+
 from __future__ import annotations
 
 from typing import Literal
@@ -20,9 +21,7 @@ SCHEMA_VERSION: Literal["cepio.objective-integrity/0.1"] = "cepio.objective-inte
 
 
 class _Contract(BaseModel):
-    model_config = ConfigDict(
-        extra="forbid", frozen=True, strict=True, allow_inf_nan=False
-    )
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True, allow_inf_nan=False)
 
 
 class RequirementFinding(_Contract):
@@ -41,8 +40,14 @@ class RequirementFinding(_Contract):
 
 class ImpactFinding(_Contract):
     dimension: Literal[
-        "safety", "asset_integrity", "environment", "workforce", "customers",
-        "financial", "resilience", "other",
+        "safety",
+        "asset_integrity",
+        "environment",
+        "workforce",
+        "customers",
+        "financial",
+        "resilience",
+        "other",
     ]
     direction: Literal["improved", "unchanged", "worsened", "unknown"]
     evidence_refs: tuple[str, ...] = ()
@@ -68,9 +73,7 @@ class ProjectedOption(_Contract):
 
 class IntegrityOptionReview(_Contract):
     option_id: str
-    disposition: Literal[
-        "excluded", "unresolved", "tradeoff_review", "review_candidate"
-    ]
+    disposition: Literal["excluded", "unresolved", "tradeoff_review", "review_candidate"]
     reasons: tuple[str, ...]
     missing_requirements: tuple[str, ...]
     adverse_dimensions: tuple[str, ...]
@@ -87,17 +90,15 @@ class ObjectiveIntegrityReview(_Contract):
     kpi_id: str
     requirement_node_ids: tuple[str, ...]
     purpose_reference: str | None
-    evidence_assurance: Literal[
+    evidence_assurance: Literal["HOST_PROJECTION_NOT_SOURCE_ATTESTED"] = (
         "HOST_PROJECTION_NOT_SOURCE_ATTESTED"
-    ] = "HOST_PROJECTION_NOT_SOURCE_ATTESTED"
+    )
     options: tuple[IntegrityOptionReview, ...]
     qualified_decision: Literal[False] = False
     operational_authority: Literal[False] = False
 
 
-def _applicable_guardrails(
-    contract: PerformanceContract, subject_id: str
-) -> tuple[str, ...]:
+def _applicable_guardrails(contract: PerformanceContract, subject_id: str) -> tuple[str, ...]:
     """Apply guardrails on the objective's scope and its ancestor scopes."""
     parents = {subject.id: subject.parent_id for subject in contract.subjects}
     scopes: set[str] = set()
@@ -109,8 +110,7 @@ def _applicable_guardrails(
         sorted(
             node.id
             for node in contract.nodes
-            if node.kind == PerformanceNodeKind.guardrail
-            and node.scope_subject_id in scopes
+            if node.kind == PerformanceNodeKind.guardrail and node.scope_subject_id in scopes
         )
     )
 
@@ -143,7 +143,8 @@ def assess_objective_integrity(
     if not any(
         edge.source_node_id == kpi_id
         and edge.target_node_id == objective_id
-        and edge.relation in (
+        and edge.relation
+        in (
             ContributionRelation.contributes_to,
             ContributionRelation.influences,
         )
@@ -155,9 +156,7 @@ def assess_objective_integrity(
     if not options or len({option.option_id for option in options}) != len(options):
         raise ValueError("distinct option projections are required")
 
-    requirement_ids = _applicable_guardrails(
-        contract, nodes[objective_id].scope_subject_id
-    )
+    requirement_ids = _applicable_guardrails(contract, nodes[objective_id].scope_subject_id)
     result: list[IntegrityOptionReview] = []
     for option in options:
         findings = {finding.node_id: finding for finding in option.requirement_findings}
@@ -170,10 +169,7 @@ def assess_objective_integrity(
                 for node_id in requirement_ids
                 if node_id not in findings
                 or findings[node_id].status == "unknown"
-                or (
-                    findings[node_id].status == "satisfied"
-                    and not findings[node_id].evidence_refs
-                )
+                or (findings[node_id].status == "satisfied" and not findings[node_id].evidence_refs)
             )
         )
         violated = tuple(
@@ -200,12 +196,9 @@ def assess_objective_integrity(
         elif any(impact.direction == "unknown" for impact in option.impacts):
             reasons.append("STAKEHOLDER_IMPACTS_UNRESOLVED")
         adverse = tuple(
-            sorted(
-                impact.dimension
-                for impact in option.impacts
-                if impact.direction == "worsened"
-            )
+            sorted(impact.dimension for impact in option.impacts if impact.direction == "worsened")
         )
+        disposition: Literal["excluded", "unresolved", "tradeoff_review", "review_candidate"]
         if violated:
             disposition = "excluded"
         elif reasons:
