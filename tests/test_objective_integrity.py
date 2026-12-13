@@ -299,3 +299,56 @@ def test_unknown_impacts_do_not_become_unexamined_pass():
     review = assess(option(impacts=full_impacts(workforce="unknown"))).options[0]
     assert review.disposition == "unresolved"
     assert review.missing_impact_dimensions == ("workforce",)
+
+
+@pytest.mark.parametrize(
+    "references, message",
+    [(("policy:safety:v1", "policy:safety:v1"), "distinct"), ((" \t",), "nonblank")],
+)
+def test_requirement_evidence_rejects_duplicate_and_blank_references(references, message):
+    with pytest.raises(ValidationError, match=message):
+        RequirementFinding(node_id="safety", status="satisfied", evidence_refs=references)
+
+
+@pytest.mark.parametrize(
+    "references, message",
+    [(("review:impact:v1", "review:impact:v1"), "distinct"), ((" \t",), "nonblank")],
+)
+def test_impact_evidence_rejects_duplicate_and_blank_references(references, message):
+    with pytest.raises(ValidationError, match=message):
+        ImpactFinding(dimension="safety", direction="unchanged", evidence_refs=references)
+
+
+def test_unvalidated_contract_cannot_produce_a_review():
+    with pytest.raises(TypeError, match="validated Performance Contract"):
+        assess(option(), basis=contract().model_dump())
+
+
+@pytest.mark.parametrize(
+    "objective_id, kpi_id",
+    [
+        ("missing-objective", "availability-kpi"),
+        ("availability-objective", "missing-kpi"),
+        ("safety", "availability-kpi"),
+        ("availability-objective", "integrity"),
+    ],
+)
+def test_declared_objective_and_kpi_must_resolve_to_their_node_kinds(objective_id, kpi_id):
+    with pytest.raises(ValueError, match="resolve to contract nodes"):
+        assess_objective_integrity(
+            contract(),
+            objective_id=objective_id,
+            kpi_id=kpi_id,
+            purpose_reference="strategy:synthetic:v1",
+            options=(option(),),
+        )
+
+
+def test_direct_contribution_does_not_allow_cross_scope_kpi_comparison():
+    data = contract().model_dump()
+    for node in data["nodes"]:
+        if node["id"] == "availability-kpi":
+            node["scope_subject_id"] = "other"
+    cross_scope = PerformanceContract.model_validate(data)
+    with pytest.raises(ValueError, match="share the evaluated scope"):
+        assess(option(), basis=cross_scope)

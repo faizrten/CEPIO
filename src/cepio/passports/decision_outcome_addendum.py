@@ -22,7 +22,20 @@ _MAX_EVENTS = 100
 
 
 class Contract(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid", strict=True, allow_inf_nan=False)
+    model_config = ConfigDict(
+        frozen=True,
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+        revalidate_instances="always",
+    )
+
+
+def _canonical_uuid(value: str) -> bool:
+    try:
+        return isinstance(value, str) and str(UUID(value)) == value
+    except ValueError:
+        return False
 
 
 class DecisionOutcomeAnchor(Contract):
@@ -51,7 +64,7 @@ class DecisionOutcomeAnchor(Contract):
 
     @model_validator(mode="after")
     def reference_integrity(self) -> "DecisionOutcomeAnchor":
-        if str(UUID(self.passport_id)) != self.passport_id:
+        if not _canonical_uuid(self.passport_id):
             raise ValueError("canonical passport UUID required")
         if (self.source_case_ref is None) != (self.source_assessment_ref is None):
             raise ValueError("case and assessment must be an exact pair")
@@ -185,7 +198,7 @@ class DecisionOutcomeLedger(Contract):
                 event.sequence != sequence
                 or event.actor_id != self.anchor.owner_id
                 or event.previous_sha256 != previous
-                or str(UUID(event.request_id)) != event.request_id
+                or not _canonical_uuid(event.request_id)
                 or event.request_id in observed_requests
                 or event.recorded_at < previous_time
                 or event.claim.kind == "correction_noted"
@@ -193,7 +206,7 @@ class DecisionOutcomeLedger(Contract):
                     event.claim.related_sequence is None or event.claim.related_sequence >= sequence
                 )
             ):
-                raise ValueError("passport event history or correction link invalid")
+                raise ValueError("passport event history or correction link integrity failed")
             if _entry_head(event) != event.entry_sha256:
                 raise ValueError("passport event content integrity failed")
             observed_requests.add(event.request_id)
@@ -207,6 +220,8 @@ class DecisionOutcomeLedger(Contract):
 def new_outcome_ledger(anchor: DecisionOutcomeAnchor) -> DecisionOutcomeLedger:
     if not isinstance(anchor, DecisionOutcomeAnchor):
         raise TypeError("trusted host-selected outcome anchor required")
+    # Copied/constructed model instances have not necessarily passed validation.
+    anchor = DecisionOutcomeAnchor.model_validate(anchor)
     return DecisionOutcomeLedger(
         anchor=anchor,
         revision=0,
@@ -231,9 +246,10 @@ def append_outcome_claim(
     ledger = DecisionOutcomeLedger.model_validate_json(ledger.model_dump_json())
     if not isinstance(claim, DecisionOutcomeClaim):
         raise TypeError("strict unverified claim required")
-    if actor_id != ledger.anchor.owner_id:
+    claim = DecisionOutcomeClaim.model_validate(claim)
+    if not isinstance(actor_id, str) or actor_id != ledger.anchor.owner_id:
         raise PermissionError("passport owner identity does not match")
-    if str(UUID(request_id)) != request_id:
+    if not _canonical_uuid(request_id):
         raise ValueError("canonical idempotency UUID required")
     for entry in ledger.events:
         if entry.request_id == request_id:
@@ -244,7 +260,11 @@ def append_outcome_claim(
         raise ValueError("passport revision conflict")
     if ledger.revision >= _MAX_EVENTS:
         raise ValueError("passport journal capacity exceeded")
-    if recorded_at.tzinfo is None or recorded_at.utcoffset() is None:
+    if (
+        not isinstance(recorded_at, datetime)
+        or recorded_at.tzinfo is None
+        or recorded_at.utcoffset() is None
+    ):
         raise ValueError("host timestamp must be timezone aware")
     if recorded_at < (ledger.events[-1].recorded_at if ledger.events else ledger.anchor.created_at):
         raise ValueError("passport time cannot precede an existing record")

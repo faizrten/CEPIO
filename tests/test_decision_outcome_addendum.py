@@ -155,7 +155,11 @@ def test_correction_is_additive_and_points_to_an_existing_event():
     assert corrected.events[0] == first.events[0]
     assert corrected.events[1].claim.related_sequence == 1
     with pytest.raises(ValueError, match="correction target"):
-        add(corrected, claim("correction_noted", related_sequence=10))
+        add(
+            corrected,
+            claim("correction_noted", related_sequence=10),
+            at=NOW + timedelta(minutes=3),
+        )
 
 
 def test_rejects_approval_forgery_and_fake_verified_realization():
@@ -215,3 +219,165 @@ def test_unpaired_original_decision_and_case_assessment_are_invalid():
     )
     assert valid.original_decision_id == "original-decision"
     assert new_outcome_ledger(valid).source_attestation == "not_established"
+
+
+@pytest.mark.parametrize("factory", ["copy", "construct"])
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"approved_decision": True},
+        {"action_authority": True},
+        {"verified_outcome": True},
+        {"origin": "SOURCE_ATTESTED"},
+        {"kind": "approved_decision"},
+        {"note": " "},
+        {"related_sequence": 1},
+    ],
+)
+def test_append_revalidates_programmatically_created_claims(factory, updates):
+    valid = claim()
+    if factory == "copy":
+        candidate = valid.model_copy(update=updates)
+    else:
+        candidate = DecisionOutcomeClaim.model_construct(**(valid.model_dump() | updates))
+    original = new_outcome_ledger(origin())
+    with pytest.raises(ValidationError):
+        add(original, candidate)
+    assert original.revision == 0
+
+
+@pytest.mark.parametrize("factory", ["copy", "construct"])
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"schema_version": "other"},
+        {"work_revision": 0},
+        {"objective_plan_revision": True},
+        {"tenant_id": ""},
+        {"objective_projection_sha256": "invalid"},
+        {"created_at": NOW.replace(tzinfo=None)},
+        {"passport_id": "not-a-uuid"},
+        {"source_case_ref": "unpaired"},
+    ],
+)
+def test_creation_revalidates_programmatically_created_anchors(factory, updates):
+    valid = origin()
+    if factory == "copy":
+        candidate = valid.model_copy(update=updates)
+    else:
+        candidate = DecisionOutcomeAnchor.model_construct(**(valid.model_dump() | updates))
+    with pytest.raises(ValidationError):
+        new_outcome_ledger(candidate)
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"value": float("inf")},
+        {"period_end": NOW},
+        {"kind": "verified_actual"},
+        {"unit": ""},
+    ],
+)
+def test_nested_measure_is_revalidated_before_append(updates):
+    invalid = measure("forecast_stated", 100).model_copy(update=updates)
+    candidate = claim("alternative_compared").model_copy(update={"measurement": invalid})
+    with pytest.raises(ValidationError):
+        add(new_outcome_ledger(origin()), candidate)
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"outcome_verified": True},
+        {"operational_authority": True},
+        {"external_action_executed": True},
+        {"decision_approval": "approved"},
+        {"source_attestation": "verified"},
+        {"revision": 1},
+        {"head_sha256": "0" * 64},
+    ],
+)
+def test_append_revalidates_saved_ledger_and_preserves_claim_boundaries(updates):
+    candidate = new_outcome_ledger(origin()).model_copy(update=updates)
+    with pytest.raises(ValidationError):
+        add(candidate, claim())
+
+
+def test_direct_validation_rechecks_nested_instances_and_retry_claims():
+    valid = claim()
+    invalid = valid.model_copy(update={"approved_decision": True})
+    with pytest.raises(ValidationError):
+        DecisionOutcomeClaim.model_validate(invalid)
+    key = str(uuid4())
+    saved = add(new_outcome_ledger(origin()), valid, request_id=key)
+    with pytest.raises(ValidationError):
+        add(saved, invalid, request_id=key, expected_revision=0)
+    assert saved.events[0].claim.approved_decision is False
+
+
+@pytest.mark.parametrize(
+    "updates",
+    [
+        {"note": "\t "},
+        {"unverified_evidence_refs": ("same", "same")},
+        {"unverified_evidence_refs": (" ",)},
+        {"unverified_evidence_refs": ("x" * 257,)},
+        {"kind": "correction_noted"},
+        {"kind": "outcome_observed_unverified"},
+    ],
+)
+def test_invalid_notes_references_and_missing_observation_are_rejected(updates):
+    with pytest.raises(ValidationError):
+        DecisionOutcomeClaim.model_validate(claim().model_dump() | updates)
+
+
+def test_unvalidated_containers_and_host_timestamp_are_rejected():
+    valid = new_outcome_ledger(origin())
+    with pytest.raises(TypeError, match="anchor"):
+        new_outcome_ledger(valid.anchor.model_dump())
+    with pytest.raises(TypeError, match="Ledger"):
+        append_outcome_claim(
+            valid.model_dump(),
+            claim=claim(),
+            request_id=str(uuid4()),
+            actor_id=OWNER,
+            expected_revision=0,
+            recorded_at=NOW,
+        )
+    with pytest.raises(TypeError, match="claim"):
+        add(valid, claim().model_dump())
+    with pytest.raises(ValueError, match="timezone aware"):
+        add(valid, claim(), at=NOW.replace(tzinfo=None))
+    with pytest.raises(ValueError, match="timezone aware"):
+        add(valid, claim(), at="2026-12-13")
+    with pytest.raises(ValueError, match="revision"):
+        add(valid, claim(), expected_revision=False)
+
+
+@pytest.mark.parametrize("value", ["not-a-uuid", "123456781234123412341234567890ab", 123])
+def test_request_identifiers_have_a_stable_canonical_error(value):
+    with pytest.raises(ValueError, match="canonical idempotency UUID"):
+        add(new_outcome_ledger(origin()), claim(), request_id=value)
+
+
+def test_passport_identifier_must_use_canonical_form():
+    with pytest.raises(ValidationError, match="canonical passport UUID"):
+        origin(passport_id="12345678-1234-1234-1234-1234567890AB")
+
+
+def test_journal_capacity_rejects_new_entries_but_allows_exact_replay():
+    saved = new_outcome_ledger(origin())
+    first_request = str(uuid4())
+    item = claim()
+    for sequence in range(100):
+        saved = add(
+            saved,
+            item,
+            at=NOW + timedelta(minutes=sequence + 1),
+            request_id=first_request if sequence == 0 else str(uuid4()),
+        )
+    with pytest.raises(ValueError, match="capacity"):
+        add(saved, item, at=NOW + timedelta(minutes=101))
+    assert add(saved, item, request_id=first_request, expected_revision=0) == saved
+    assert saved.revision == 100

@@ -44,6 +44,14 @@ a database administrator who can rewrite the entire chain and its head.
   enforce tenant, owner, source-purpose rights and revision continuity **before
   replay, append or disclosure**. Request IDs are idempotent and cannot be
   reused for different content. The record is capped at 100 events.
+- Creation, append and replay revalidate supplied model instances, including
+  their nested fields. A Python model created with unchecked construction or
+  copying cannot introduce an approval, verified outcome, invalid measure or
+  changed anchor schema. Frozen objects alone do not provide this guarantee.
+- Malformed and noncanonical request identifiers share a canonical-UUID
+  rejection. Timestamps must be aware, and corrections must refer to an existing
+  event without preceding the recorded history. An exact authorized retry can
+  return its original entry even when the journal has reached its event limit.
 - All v0.1 entries explicitly report decision approval **not established**,
   source attestation **not established**, external action **not executed**,
   operational authority **false** and outcome verified **false**.
