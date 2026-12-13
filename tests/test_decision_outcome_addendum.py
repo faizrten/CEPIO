@@ -1,4 +1,5 @@
 """Outcome addenda cannot turn forecasts or notes into an approved Decision."""
+
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -103,9 +104,7 @@ def test_baseline_forecast_observation_and_human_note_are_separate():
     assert observed.external_action_executed is False
     assert observed.decision_approval == "not_established"
     assert observed.source_attestation == "not_established"
-    assert DecisionOutcomeLedger.model_validate_json(
-        observed.model_dump_json()
-    ) == observed
+    assert DecisionOutcomeLedger.model_validate_json(observed.model_dump_json()) == observed
 
 
 def test_stable_request_id_replays_same_entry_without_a_second_append():
@@ -123,9 +122,7 @@ def test_stable_request_id_replays_same_entry_without_a_second_append():
 
 def test_chain_detects_record_or_origin_edits():
     saved = add(new_outcome_ledger(origin()), claim())
-    wrong_entry = saved.events[0].model_copy(
-        update={"claim": claim("alternative_compared")}
-    )
+    wrong_entry = saved.events[0].model_copy(update={"claim": claim("alternative_compared")})
     altered = saved.model_copy(update={"events": (wrong_entry,)})
     with pytest.raises(ValidationError, match="integrity"):
         DecisionOutcomeLedger.model_validate_json(altered.model_dump_json())
