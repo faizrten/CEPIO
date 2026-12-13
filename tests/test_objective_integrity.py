@@ -108,9 +108,7 @@ def option(
                 evidence_refs=("maintenance:review:v2",) if integrity != "unknown" else (),
             ),
         ),
-        impacts=impacts
-        if impacts is not None
-        else full_impacts(),
+        impacts=impacts if impacts is not None else full_impacts(),
     )
 
 
@@ -273,19 +271,25 @@ def test_assessed_impact_without_source_reference_remains_unresolved():
 def test_non_applicable_must_have_a_recorded_rationale_and_evidence():
     with pytest.raises(ValidationError, match="rationale"):
         ImpactFinding(
-            dimension="workforce", direction="not_applicable",
+            dimension="workforce",
+            direction="not_applicable",
             evidence_refs=("synthetic:materiality:v1",),
         )
-    review = assess(option(impacts=tuple(
-        ImpactFinding(
-            dimension=dimension,
-            direction="not_applicable" if dimension == "workforce" else "unchanged",
-            evidence_refs=("synthetic:review:" + dimension + ":v1",),
-            rationale="Documented non-applicability in synthetic materiality review"
-            if dimension == "workforce" else None,
+    review = assess(
+        option(
+            impacts=tuple(
+                ImpactFinding(
+                    dimension=dimension,
+                    direction="not_applicable" if dimension == "workforce" else "unchanged",
+                    evidence_refs=("synthetic:review:" + dimension + ":v1",),
+                    rationale="Documented non-applicability in synthetic materiality review"
+                    if dimension == "workforce"
+                    else None,
+                )
+                for dimension in REQUIRED_IMPACT_DIMENSIONS
+            )
         )
-        for dimension in REQUIRED_IMPACT_DIMENSIONS
-    ))).options[0]
+    ).options[0]
     assert review.disposition == "review_candidate"
     assert not review.missing_impact_dimensions
     assert not review.operational_authority
