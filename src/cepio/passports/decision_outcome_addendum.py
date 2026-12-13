@@ -5,6 +5,7 @@ development-only journal records *user-authored, unverified* follow-up claims.
 A digest chain detects accidental or untrusted record edits, not forgery by an
 administrator controlling the SQLite store, and grants no source attestation.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -21,9 +22,7 @@ _MAX_EVENTS = 100
 
 
 class Contract(BaseModel):
-    model_config = ConfigDict(
-        frozen=True, extra="forbid", strict=True, allow_inf_nan=False
-    )
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True, allow_inf_nan=False)
 
 
 class DecisionOutcomeAnchor(Contract):
@@ -56,9 +55,7 @@ class DecisionOutcomeAnchor(Contract):
             raise ValueError("canonical passport UUID required")
         if (self.source_case_ref is None) != (self.source_assessment_ref is None):
             raise ValueError("case and assessment must be an exact pair")
-        if (self.original_decision_id is None) != (
-            self.original_decision_origin_sha256 is None
-        ):
+        if (self.original_decision_id is None) != (self.original_decision_origin_sha256 is None):
             raise ValueError("original Decision ID and origin hash must be paired")
         return self
 
@@ -68,8 +65,14 @@ class StatedMeasure(Contract):
 
     kind: Literal["baseline_stated", "forecast_stated", "observed_stated"]
     dimension: Literal[
-        "safety", "asset_integrity", "environment", "workforce",
-        "customers", "financial", "resilience", "other",
+        "safety",
+        "asset_integrity",
+        "environment",
+        "workforce",
+        "customers",
+        "financial",
+        "resilience",
+        "other",
     ]
     metric_id: str = Field(min_length=1, max_length=128)
     value: float
@@ -134,9 +137,9 @@ class DecisionOutcomeEntry(Contract):
 
 def _digest(payload: object) -> str:
     """Content equality only. Not a signature, attestation or audit trust root."""
-    raw = json.dumps(
-        payload, sort_keys=True, separators=(",", ":"), allow_nan=False
-    ).encode("utf-8")
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
+        "utf-8"
+    )
     return sha256(raw).hexdigest()
 
 
@@ -150,9 +153,7 @@ def _anchor_head(anchor: DecisionOutcomeAnchor) -> str:
 
 
 def _entry_head(entry: DecisionOutcomeEntry) -> str:
-    return _digest(
-        entry.model_dump(mode="json", exclude={"entry_sha256"})
-    )
+    return _digest(entry.model_dump(mode="json", exclude={"entry_sha256"}))
 
 
 class DecisionOutcomeLedger(Contract):
@@ -189,8 +190,7 @@ class DecisionOutcomeLedger(Contract):
                 or event.recorded_at < previous_time
                 or event.claim.kind == "correction_noted"
                 and (
-                    event.claim.related_sequence is None
-                    or event.claim.related_sequence >= sequence
+                    event.claim.related_sequence is None or event.claim.related_sequence >= sequence
                 )
             ):
                 raise ValueError("passport event history or correction link invalid")
@@ -246,9 +246,7 @@ def append_outcome_claim(
         raise ValueError("passport journal capacity exceeded")
     if recorded_at.tzinfo is None or recorded_at.utcoffset() is None:
         raise ValueError("host timestamp must be timezone aware")
-    if recorded_at < (
-        ledger.events[-1].recorded_at if ledger.events else ledger.anchor.created_at
-    ):
+    if recorded_at < (ledger.events[-1].recorded_at if ledger.events else ledger.anchor.created_at):
         raise ValueError("passport time cannot precede an existing record")
     if claim.kind == "correction_noted" and (
         claim.related_sequence is None or claim.related_sequence > ledger.revision
