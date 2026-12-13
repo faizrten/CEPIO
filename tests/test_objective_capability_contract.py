@@ -240,3 +240,91 @@ def test_host_cannot_substitute_a_different_source_version():
 
     with pytest.raises(PermissionError, match="source rights/version"):
         read_objective_capability("registered-plan", ChangedHost())
+
+
+@pytest.mark.parametrize("duration", (timedelta(0), timedelta(seconds=-1)))
+def test_source_receipt_requires_a_positive_validity_window(duration):
+    receipt = source("mission")
+    with pytest.raises(ValidationError, match="validity interval"):
+        SourceReceipt(**{**receipt.model_dump(), "valid_until": receipt.observed_at + duration})
+
+
+@pytest.mark.parametrize("field", ("guardrails", "materiality", "capabilities"))
+def test_duplicate_bindings_cannot_be_admitted_to_a_plan(field):
+    proposed = plan()
+    existing = getattr(proposed, field)
+    with pytest.raises(ValidationError, match="duplicate"):
+        ObjectiveCapabilityPlan(**{**proposed.model_dump(), field: (*existing, existing[0])})
+
+
+@pytest.mark.parametrize("plan_id", ("", "x" * 129))
+def test_invalid_plan_identifier_is_rejected_before_source_access(plan_id):
+    host = Host()
+    with pytest.raises(ValueError, match="registered plan ID"):
+        read_objective_capability(plan_id, host)
+    assert not host.checked
+
+
+@pytest.mark.parametrize(
+    "principal",
+    (
+        None,
+        {"actor_id": "user-1", "tenant_id": "tenant-1", "roles": ("cepio_labs_reader",)},
+        HostPrincipal(actor_id="", tenant_id="tenant-1", roles=frozenset({"cepio_labs_reader"})),
+        HostPrincipal(actor_id="user-1", tenant_id="", roles=frozenset({"cepio_labs_reader"})),
+        HostPrincipal(actor_id="user-1", tenant_id="tenant-1", roles=frozenset()),
+    ),
+)
+def test_missing_identity_or_roles_cannot_reach_source_reauthorization(principal):
+    host = Host()
+    host.principal = principal
+    with pytest.raises(PermissionError, match="authenticated host principal"):
+        read_objective_capability("registered-plan", host)
+    assert not host.checked
+
+
+def test_naive_host_clock_cannot_support_source_validity_checks():
+    class NaiveClockHost(Host):
+        def trusted_now(self):
+            return NOW.replace(tzinfo=None)
+
+    host = NaiveClockHost()
+    with pytest.raises(ValueError, match="timezone aware"):
+        read_objective_capability("registered-plan", host)
+    assert not host.checked
+
+
+@pytest.mark.parametrize("field", ("mission", "strategy", "kpi_definition"))
+def test_policy_receipt_cannot_substitute_for_purpose_or_kpi_provenance(field):
+    proposed = ObjectiveCapabilityPlan(**{**plan().model_dump(), field: source("policy")})
+    host = Host(proposed=proposed)
+    with pytest.raises(ValueError, match="purpose and KPI provenance must be typed"):
+        read_objective_capability("registered-plan", host)
+    assert not host.checked
+
+
+def test_mission_receipt_cannot_substitute_for_a_mandatory_policy_source():
+    proposed = ObjectiveCapabilityPlan(
+        **{
+            **plan().model_dump(),
+            "guardrails": (GuardrailBinding(node_id="integrity", source=source("mission")),),
+        }
+    )
+    host = Host(proposed=proposed)
+    with pytest.raises(ValueError, match="actual policy-source"):
+        read_objective_capability("registered-plan", host)
+    assert not host.checked
+
+
+def test_policy_receipt_cannot_substitute_for_materiality_review():
+    original = plan()
+    first = MaterialityBinding(
+        **{**original.materiality[0].model_dump(), "source": source("policy")}
+    )
+    proposed = ObjectiveCapabilityPlan(
+        **{**original.model_dump(), "materiality": (first, *original.materiality[1:])}
+    )
+    host = Host(proposed=proposed)
+    with pytest.raises(ValueError, match="separate host-reviewed basis"):
+        read_objective_capability("registered-plan", host)
+    assert not host.checked
