@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from cepio.objective_integrity import (
     ImpactFinding,
     ProjectedOption,
+    REQUIRED_IMPACT_DIMENSIONS,
     RequirementFinding,
     assess_objective_integrity,
 )
@@ -68,6 +69,20 @@ def contract():
     )
 
 
+def full_impacts(*, missing=(), without_evidence=(), **changes):
+    return tuple(
+        ImpactFinding(
+            dimension=dimension,
+            direction=changes.get(dimension, "unchanged"),
+            evidence_refs=()
+            if dimension in without_evidence
+            else ("synthetic:impact:" + dimension + ":v1",),
+        )
+        for dimension in REQUIRED_IMPACT_DIMENSIONS
+        if dimension not in missing
+    )
+
+
 def option(
     option_id="planning",
     *,
@@ -95,10 +110,7 @@ def option(
         ),
         impacts=impacts
         if impacts is not None
-        else (
-            ImpactFinding(dimension="resilience", direction="unchanged"),
-            ImpactFinding(dimension="workforce", direction="unchanged"),
-        ),
+        else full_impacts(),
     )
 
 
@@ -163,15 +175,11 @@ def test_missing_purpose_changed_measure_and_unexamined_impacts():
 
 def test_adverse_tradeoff_never_disappears_into_single_weighted_kpi():
     review = assess(
-        option(
-            impacts=(
-                ImpactFinding(dimension="resilience", direction="worsened"),
-                ImpactFinding(dimension="financial", direction="improved"),
-            )
-        )
+        option(impacts=full_impacts(resilience="worsened", financial="improved"))
     ).options[0]
     assert review.disposition == "tradeoff_review"
     assert review.adverse_dimensions == ("resilience",)
+    assert review.missing_impact_dimensions == ()
 
 
 def test_out_of_scope_requirement_and_unrelated_kpi_are_rejected():
@@ -232,3 +240,58 @@ def test_contract_refuses_duplicates_nan_and_caller_authority_injection():
                 RequirementFinding(node_id="safety", status="unknown"),
             ),
         )
+
+
+def test_financial_only_cannot_mask_unexamined_safety_and_other_impacts():
+    review = assess(
+        option(
+            impacts=(
+                ImpactFinding(
+                    dimension="financial",
+                    direction="improved",
+                    evidence_refs=("synthetic:financial-assessment:v1",),
+                ),
+            )
+        )
+    ).options[0]
+    assert review.disposition == "unresolved"
+    assert "IMPACT_COVERAGE_INCOMPLETE" in review.reasons
+    assert "safety" in review.missing_impact_dimensions
+    assert "asset_integrity" in review.missing_impact_dimensions
+    assert "environment" in review.missing_impact_dimensions
+    assert "workforce" in review.missing_impact_dimensions
+    assert "resilience" in review.missing_impact_dimensions
+    assert not review.qualified_decision
+
+
+def test_assessed_impact_without_source_reference_remains_unresolved():
+    review = assess(option(impacts=full_impacts(without_evidence=("safety",)))).options[0]
+    assert review.disposition == "unresolved"
+    assert review.missing_impact_dimensions == ("safety",)
+
+
+def test_non_applicable_must_have_a_recorded_rationale_and_evidence():
+    with pytest.raises(ValidationError, match="rationale"):
+        ImpactFinding(
+            dimension="workforce", direction="not_applicable",
+            evidence_refs=("synthetic:materiality:v1",),
+        )
+    review = assess(option(impacts=tuple(
+        ImpactFinding(
+            dimension=dimension,
+            direction="not_applicable" if dimension == "workforce" else "unchanged",
+            evidence_refs=("synthetic:review:" + dimension + ":v1",),
+            rationale="Documented non-applicability in synthetic materiality review"
+            if dimension == "workforce" else None,
+        )
+        for dimension in REQUIRED_IMPACT_DIMENSIONS
+    ))).options[0]
+    assert review.disposition == "review_candidate"
+    assert not review.missing_impact_dimensions
+    assert not review.operational_authority
+
+
+def test_unknown_impacts_do_not_become_unexamined_pass():
+    review = assess(option(impacts=full_impacts(workforce="unknown"))).options[0]
+    assert review.disposition == "unresolved"
+    assert review.missing_impact_dimensions == ("workforce",)
