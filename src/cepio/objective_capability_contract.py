@@ -27,8 +27,13 @@ class SourceReceipt(_Strict):
     tenant_id: str = Field(min_length=1)
     organization_id: str = Field(min_length=1)
     kind: Literal[
-        "mission", "strategy", "kpi_definition", "policy",
-        "regulation", "contract", "materiality",
+        "mission",
+        "strategy",
+        "kpi_definition",
+        "policy",
+        "regulation",
+        "contract",
+        "materiality",
     ]
     source_id: str = Field(min_length=1)
     clause_id: str = Field(min_length=1)
@@ -52,8 +57,13 @@ class GuardrailBinding(_Strict):
 
 class MaterialityBinding(_Strict):
     dimension: Literal[
-        "safety", "asset_integrity", "environment", "workforce",
-        "customers", "financial", "resilience",
+        "safety",
+        "asset_integrity",
+        "environment",
+        "workforce",
+        "customers",
+        "financial",
+        "resilience",
     ]
     status: Literal["material", "not_material", "unknown"]
     rationale: str = Field(min_length=1)
@@ -71,9 +81,7 @@ class CapabilityCandidate(_Strict):
 class ObjectiveCapabilityPlan(_Strict):
     """Host-configured mapping, not an agent- or browser-submitted contract."""
 
-    schema_version: Literal["cepio.objective-capability/0.1"] = (
-        "cepio.objective-capability/0.1"
-    )
+    schema_version: Literal["cepio.objective-capability/0.1"] = "cepio.objective-capability/0.1"
     plan_id: str = Field(min_length=1)
     work_id: str = Field(min_length=1)
     revision: int = Field(ge=1)
@@ -197,7 +205,8 @@ def read_objective_capability(
         or not any(
             edge.source_node_id == plan.kpi_id
             and edge.target_node_id == plan.objective_id
-            and edge.relation in (
+            and edge.relation
+            in (
                 ContributionRelation.contributes_to,
                 ContributionRelation.influences,
             )
@@ -223,10 +232,10 @@ def read_objective_capability(
         if item.source.kind not in ("policy", "regulation", "contract"):
             raise ValueError("mandatory requirements need actual policy-source references")
         source_refs.append(item.source)
-    for item in plan.materiality:
-        if item.source.kind != "materiality":
+    for material in plan.materiality:
+        if material.source.kind != "materiality":
             raise ValueError("materiality must cite a separate host-reviewed basis")
-        source_refs.append(item.source)
+        source_refs.append(material.source)
 
     for source in source_refs:
         if (
