@@ -24,6 +24,8 @@ This directory contains CEPIO's technical documentation and curated Wiki.
 
 ## Start here
 
+- [Professional work context v0.1](work-context-readonly-v0.1.md) — host-local read-only work-cycle projection; no live adapter or operational authority.
+
 - [Integrated Passport runtime qualification v0.1](passport-runtime-qualification-v0.1.md) — opt-in authenticated Entity/Capability/Decision composition, exact evidence replay and local process checks; production host and Studio qualification remain open.
 - [Installed Passport host composition v0.1](passport-host-composition-v0.1.md) — packaged reader/capture closure and explicit registration on the existing authenticated host; PostgreSQL and deployment admission remain separate.
 
