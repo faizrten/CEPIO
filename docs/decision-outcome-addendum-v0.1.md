@@ -95,4 +95,4 @@ product may display "approved", "executed", "verified impact" or a percentage
 of realized economic benefit.
 
 No live ARO/DATUM access, MAI/model inference, operational action, production
-deployment, merge or capability maturity promotion is part of this slice.
+deployment or capability maturity promotion is part of this slice.
