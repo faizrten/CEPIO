@@ -55,15 +55,21 @@ def performance():
         ),
         nodes=(
             PerformanceNode(
-                id="availability", kind="objective", name="Availability",
+                id="availability",
+                kind="objective",
+                name="Availability",
                 scope_subject_id="fleet",
             ),
             PerformanceNode(
-                id="utilization", kind="kpi", name="Fleet utilization",
+                id="utilization",
+                kind="kpi",
+                name="Fleet utilization",
                 scope_subject_id="fleet",
             ),
             PerformanceNode(
-                id="integrity", kind="guardrail", name="Asset integrity",
+                id="integrity",
+                kind="guardrail",
+                name="Asset integrity",
                 scope_subject_id="corporate",
             ),
         ),
@@ -105,7 +111,8 @@ def plan():
         ),
         capabilities=(
             CapabilityCandidate(
-                capability_id="rig-schedule", capability_version="v1",
+                capability_id="rig-schedule",
+                capability_version="v1",
                 skill_id="candidate-scheduling-skill",
             ),
         ),
@@ -117,7 +124,8 @@ class Host:
         self.proposed = proposed or plan()
         self.contract = contract or performance()
         self.principal = HostPrincipal(
-            actor_id="user-1", tenant_id="tenant-1",
+            actor_id="user-1",
+            tenant_id="tenant-1",
             roles=frozenset({"cepio_labs_reader"}),
         )
         self.revoked = set()
@@ -169,15 +177,18 @@ def test_revoking_one_source_blocks_the_entire_projection_on_next_read():
         read_objective_capability("registered-plan", host)
 
 
-@pytest.mark.parametrize("edit", [
-    {"tenant_id": "other-tenant"},
-    {"owner_id": "other-actor"},
-    {"performance_contract_version": "other-version"},
-    {"organization_id": "other-company"},
-    {"subject_id": "corporate"},
-    {"objective_id": "not-an-objective"},
-    {"kpi_id": "not-a-kpi"},
-])
+@pytest.mark.parametrize(
+    "edit",
+    [
+        {"tenant_id": "other-tenant"},
+        {"owner_id": "other-actor"},
+        {"performance_contract_version": "other-version"},
+        {"organization_id": "other-company"},
+        {"subject_id": "corporate"},
+        {"objective_id": "not-an-objective"},
+        {"kpi_id": "not-a-kpi"},
+    ],
+)
 def test_cross_owner_tenant_scope_and_contract_drift_fail_closed(edit):
     host = Host(proposed=plan().model_copy(update=edit))
     with pytest.raises((ValueError, PermissionError)):
@@ -197,14 +208,10 @@ def test_missing_or_wrong_guardrail_and_materiality_binding_fail_closed():
 
 
 def test_invalid_and_cross_tenant_sources_fail_closed_even_when_host_is_available():
-    broken = plan().model_copy(
-        update={"mission": source("mission", tenant="other-tenant")}
-    )
+    broken = plan().model_copy(update={"mission": source("mission", tenant="other-tenant")})
     with pytest.raises(PermissionError, match="source scope"):
         read_objective_capability("registered-plan", Host(proposed=broken))
-    expired = source("policy").model_copy(
-        update={"valid_until": NOW - timedelta(minutes=1)}
-    )
+    expired = source("policy").model_copy(update={"valid_until": NOW - timedelta(minutes=1)})
     wrong = plan().model_copy(
         update={"guardrails": (GuardrailBinding(node_id="integrity", source=expired),)}
     )
@@ -214,18 +221,16 @@ def test_invalid_and_cross_tenant_sources_fail_closed_even_when_host_is_availabl
 
 def test_bogus_receipt_versions_and_claimed_authority_are_rejected():
     with pytest.raises(ValidationError):
-        SourceReceipt(
-            **{**source("mission").model_dump(), "digest_sha256": "not-a-digest"}
-        )
+        SourceReceipt(**{**source("mission").model_dump(), "digest_sha256": "not-a-digest"})
     with pytest.raises(ValidationError):
         CapabilityCandidate(
-            capability_id="scheduling", capability_version="v1",
-            skill_id="scheduling", qualification="ready",
+            capability_id="scheduling",
+            capability_version="v1",
+            skill_id="scheduling",
+            qualification="ready",
         )
     with pytest.raises(ValidationError):
-        ObjectiveCapabilityPlan(
-            **{**plan().model_dump(), "operational_authority": True}
-        )
+        ObjectiveCapabilityPlan(**{**plan().model_dump(), "operational_authority": True})
 
 
 def test_host_cannot_substitute_a_different_source_version():
