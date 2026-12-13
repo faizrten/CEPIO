@@ -1,4 +1,5 @@
 """KPI optimization cannot override purpose, scope, and mandatory requirements."""
+
 import pytest
 from pydantic import ValidationError
 
@@ -25,12 +26,8 @@ def contract():
         organization_id="synthetic",
         subjects=[
             PerformanceSubject(id="company", kind="enterprise", name="Contractor"),
-            PerformanceSubject(
-                id="fleet", kind="business_unit", name="Fleet", parent_id="company"
-            ),
-            PerformanceSubject(
-                id="other", kind="business_unit", name="Other", parent_id="company"
-            ),
+            PerformanceSubject(id="fleet", kind="business_unit", name="Fleet", parent_id="company"),
+            PerformanceSubject(id="other", kind="business_unit", name="Other", parent_id="company"),
         ],
         nodes=[
             PerformanceNode(
@@ -47,9 +44,7 @@ def contract():
                 unit="percent",
                 definition="Same window and exclusion rules",
             ),
-            PerformanceNode(
-                id="safety", kind="guardrail", name="HSE", scope_subject_id="company"
-            ),
+            PerformanceNode(id="safety", kind="guardrail", name="HSE", scope_subject_id="company"),
             PerformanceNode(
                 id="integrity",
                 kind="guardrail",
@@ -95,9 +90,7 @@ def option(
             RequirementFinding(
                 node_id="integrity",
                 status=integrity,
-                evidence_refs=("maintenance:review:v2",)
-                if integrity != "unknown"
-                else (),
+                evidence_refs=("maintenance:review:v2",) if integrity != "unknown" else (),
             ),
         ),
         impacts=impacts
@@ -140,9 +133,7 @@ def test_unknown_missing_and_unreferenced_mandatory_evidence_fail_closed():
     missing = option().model_copy(
         update={
             "requirement_findings": (
-                RequirementFinding(
-                    node_id="safety", status="satisfied", evidence_refs=("ref",)
-                ),
+                RequirementFinding(node_id="safety", status="satisfied", evidence_refs=("ref",)),
             )
         }
     )
@@ -150,9 +141,7 @@ def test_unknown_missing_and_unreferenced_mandatory_evidence_fail_closed():
         update={
             "requirement_findings": (
                 RequirementFinding(node_id="safety", status="satisfied"),
-                RequirementFinding(
-                    node_id="integrity", status="satisfied", evidence_refs=("ref",)
-                ),
+                RequirementFinding(node_id="integrity", status="satisfied", evidence_refs=("ref",)),
             )
         }
     )
@@ -206,11 +195,7 @@ def test_out_of_scope_requirement_and_unrelated_kpi_are_rejected():
 
 def test_absent_corporate_guardrails_never_means_unconstrained_optimization():
     basis = contract().model_copy(
-        update={
-            "nodes": tuple(
-                node for node in contract().nodes if node.kind != "guardrail"
-            )
-        }
+        update={"nodes": tuple(node for node in contract().nodes if node.kind != "guardrail")}
     )
     candidate = ProjectedOption(
         option_id="cheap",
