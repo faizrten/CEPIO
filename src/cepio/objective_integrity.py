@@ -221,7 +221,8 @@ def assess_objective_integrity(
             reasons.append("KPI_PROJECTION_MISSING")
         impacts = {impact.dimension: impact for impact in option.impacts}
         missing_impacts = tuple(
-            dimension for dimension in REQUIRED_IMPACT_DIMENSIONS
+            dimension
+            for dimension in REQUIRED_IMPACT_DIMENSIONS
             if dimension not in impacts
             or impacts[dimension].direction == "unknown"
             or not impacts[dimension].evidence_refs
