@@ -49,6 +49,8 @@ This is **not a transitive SBOM**, full source-import analysis, license determin
 
 NVIDIA nx-cugraph is an **existing optional integration** with a NetworkX CPU fallback, not a new production qualification. NVIDIA Auto Ontology is **development-only**; live source use and decision uplift remain unqualified. NVIDIA PhysicsNeMo and Microsoft Data Formulator are **candidate projects** only. Nothing in this register installs or deploys them.
 
+GitHub Squad is proposed as a **candidate engineering tool only** under [ADR-0063](../adr/ADR-0063-github-squad-candidate-only.md). This classification is not a CEPIO package admission, production/runtime integration, or authorization to execute models or distribute third-party packages.
+
 ## Rollback and product claims
 
 The PR can be reverted without a runtime database migration. It adds governance and CI evidence only; it does not authorize new releases, tenants, model calls or infrastructure. No maturity score, safety certification, production-ready status or external project qualification changes.
