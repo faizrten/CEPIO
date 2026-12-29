@@ -13,7 +13,6 @@ adjacent_domains:
 artifacts:
   archetype: generalization/archetypes/subsurface-reservoir-engineering-v0.1.yaml
   personas: generalization/personas/subsurface-reservoir-engineering-v0.1.yaml
-  # meehan-integrated-reservoir-engineering is educational only, outside the frozen competency standards.
   standards: generalization/standards/subsurface-reservoir-engineering-references-v0.1.yaml
   competency: generalization/competency/subsurface-reservoir-engineering-v0.1.yaml
   runtime_suite: generalization/runtime/subsurface-reservoir-engineering-runtime-v0.1.yaml
