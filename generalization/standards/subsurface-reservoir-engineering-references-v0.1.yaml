@@ -46,3 +46,16 @@ references:
       Repository governance contract enforcing OSDU-first, extension-not-replication and
       the separation between technical numerical engines and CEPIO reasoning semantics.
     access: repository-reference
+
+  - id: meehan-integrated-reservoir-engineering
+    name: "Integrated Reservoir Engineering: From Fundamentals to Field Development"
+    body: D. Nathan Meehan, Ph.D., P.E.
+    url: https://reservoirengineering.github.io/RESERVOIR-ENGINEERING-FOR-FUN-AND-PROFIT/ReservoirCourse/
+    use: >
+      External learning reference for field-unit calculations and sensitivity studies.
+      Use Parts 1–3 for rock and fluid properties, flow and material balance, Parts 4–7
+      for well tests, forecasts, recovery methods, simulation and unconventional reservoirs,
+      and Parts 8–10 for economics, risk and professional ethics. Cite the relevant part
+      and module. Link only. Examples and calculators are educational and cannot serve
+      as asset evidence, qualified numerical engines or reserves classification authority.
+    access: public-reference
